@@ -1,4 +1,4 @@
-import { CHO, JUNG, JONG, LEVELS, NAMES, compose, decompose, chosung } from './hangul.js';
+import { CHO, JUNG, JONG, LEVELS, NAMES, compose, decompose, chosung, isUnder } from './hangul.js';
 import { wordsWith, SYLLABLES } from './words.js';
 import { Wheel } from './wheel.js';
 import * as sound from './sound.js';
@@ -32,6 +32,8 @@ function go(name) {
   view = name;
   for (const id of ['home', 'spin', 'build', 'read', 'pair', 'disc', 'yaho', 'shape', 'quiz', 'bell']) $(`#${id}`).hidden = id !== name;
   $('#study').hidden = !(name === 'spin' || name === 'build');
+  $('#wordline').hidden = name !== 'build';
+  $('main').classList.toggle('building', name === 'build');
   $('#shapeMode').hidden = !(name === 'spin' || name === 'build');
   applyShape();
   if (name === 'spin') { resetWheels(); clearMade(); renderTeams(); }
@@ -86,6 +88,7 @@ function renderMade() {
     s.textContent = made[k] || names[k];
     s.classList.toggle('empty', !made[k]);
   }
+  $('#slots').classList.toggle('under', isUnder(made.jung || '-'));
   const next = made.cho && made.jung ? compose(made.cho, made.jung, made.jong) : '';
   const changed = next !== syl;
   syl = next;
@@ -95,13 +98,10 @@ function renderMade() {
   $('#said').disabled = $('#hint').disabled = !syl;
   if (changed) { hintCount = 0; $('#hints').textContent = ''; $('#msg').textContent = ''; clearPad(); }
   if (changed && syl) sound.speak(syl);
+  $('#toLine').disabled = !syl;
 }
 
 $('#result').addEventListener('click', () => syl && sound.speak(syl));
-$$('#slots .slot').forEach((s) => s.addEventListener('click', () => {
-  if (view !== 'build' || !made[s.dataset.slot]) return;
-  made[s.dataset.slot] = ''; renderMade();
-}));
 
 function setStep(step) {
   $$('.steps button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.step === step));
@@ -190,23 +190,142 @@ $('#picker').addEventListener('close', () => {
 });
 
 /* ---------- 조립판 ---------- */
+const BASIC_CHO = [...'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ'];
+const TENSE = { ㄱ: 'ㄲ', ㄷ: 'ㄸ', ㅂ: 'ㅃ', ㅅ: 'ㅆ', ㅈ: 'ㅉ' };
+const ALL_JUNG = [...'ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣㅐㅒㅔㅖㅚㅟㅘㅙㅝㅞㅢ'];
+const LINE_SIZE = 4;
+let tense = false;
+let line = [];
+let dragged = false;
+
+function place(slot, ch) {
+  made[slot] = ch;
+  if (ch) sound.speak(NAMES[ch] ?? ch); else sound.pop();
+  renderMade();
+}
+
+// 손가락이나 마우스로 끌면 조각 그림자가 따라오고, 놓은 자리를 알려 준다.
+function draggable(node, getText, onDrop) {
+  node.addEventListener('pointerdown', (e) => {
+    dragged = false;
+    const text = getText();
+    if (view !== 'build' || !text) return;
+    const start = [e.clientX, e.clientY];
+    let ghost = null;
+    const move = (ev) => {
+      if (!ghost && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 8) return;
+      if (!ghost) {
+        ghost = document.createElement('div');
+        ghost.className = 'ghost'; ghost.textContent = text;
+        document.body.append(ghost);
+        dragged = true;
+      }
+      ghost.style.left = `${ev.clientX}px`; ghost.style.top = `${ev.clientY}px`;
+    };
+    const end = (ev) => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+      if (!ghost) return;
+      ghost.remove();
+      if (ev.type === 'pointerup') onDrop(document.elementFromPoint(ev.clientX, ev.clientY));
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+  });
+}
+
+function tile(box, kind, ch) {
+  const b = document.createElement('button');
+  b.textContent = ch || '없음';
+  b.addEventListener('click', () => { if (!dragged) place(kind, ch); });
+  draggable(b, () => ch, (target) => {
+    const slot = target?.closest('#slots [data-slot]')?.dataset.slot;
+    if (!slot) return;
+    // 모음은 가운뎃소리 칸에, 자음은 첫소리나 받침 칸에만 들어간다.
+    const isVowel = kind === 'jung';
+    if (isVowel !== (slot === 'jung')) { sound.nope(); return; }
+    if (slot === 'jong' && !JONG.includes(ch)) { sound.nope(); return; }
+    place(slot, ch);
+  });
+  box.append(b);
+}
+
 function renderTiles() {
-  const boxes = { cho: '#tCho', jung: '#tJung', jong: '#tJong' };
-  for (const k of KEYS) {
-    const box = $(boxes[k]);
+  const lists = {
+    cho: ['#tCho', BASIC_CHO.map((c) => (tense && TENSE[c]) || c)],
+    jung: ['#tJung', ALL_JUNG],
+    jong: ['#tJong', pool.jong],
+  };
+  for (const [kind, [sel, list]] of Object.entries(lists)) {
+    const box = $(sel);
     box.textContent = '';
-    for (const ch of pool[k]) {
-      const b = document.createElement('button');
-      b.textContent = ch || '없음';
-      b.addEventListener('click', () => {
-        made[k] = ch;
-        if (ch) sound.speak(NAMES[ch] ?? ch); else sound.pop();
-        renderMade();
-      });
-      box.append(b);
-    }
+    for (const ch of list) tile(box, kind, ch);
   }
 }
+
+$$('#slots .slot').forEach((s) => {
+  const slot = s.dataset.slot;
+  s.addEventListener('click', () => {
+    if (dragged || view !== 'build' || !made[slot]) return;
+    place(slot, '');
+  });
+  draggable(s, () => made[slot], (target) => { if (!target?.closest('#slots')) place(slot, ''); });
+});
+
+$$('[data-random]').forEach((b) => b.addEventListener('click', () => {
+  const which = b.dataset.random;
+  const cho = BASIC_CHO.map((c) => (tense && TENSE[c]) || c);
+  // 바로 앞에 나온 것은 다시 뽑지 않는다.
+  const draw = (list, prev) => pickOne(list.filter((c) => c !== prev));
+  if (which === 'all') {
+    made = {
+      cho: draw(cho, made.cho), jung: draw(ALL_JUNG.slice(0, 10), made.jung),
+      jong: pool.jong.some(Boolean) ? pickOne(pool.jong.filter(Boolean)) : '',
+    };
+    renderMade(); sound.pop();
+  } else {
+    place(which, draw(which === 'cho' ? cho : ALL_JUNG.slice(0, 10), made[which]));
+  }
+}));
+
+$('#tense').addEventListener('click', (e) => {
+  tense = !tense;
+  e.currentTarget.setAttribute('aria-pressed', tense);
+  renderTiles(); sound.pop();
+});
+
+function renderLine() {
+  const box = $('#line');
+  box.textContent = '';
+  for (let i = 0; i < LINE_SIZE; i += 1) {
+    const b = document.createElement('button');
+    b.textContent = line[i] ?? '';
+    b.setAttribute('aria-label', line[i] ? `${line[i]} 빼기` : '빈 칸');
+    b.addEventListener('click', () => { if (line[i]) { line.splice(i, 1); renderLine(); sound.pop(); } });
+    box.append(b);
+  }
+  $('#lineRead').disabled = $('#lineSave').disabled = !line.length;
+  $('#lineMsg').textContent = '';
+}
+$('#toLine').addEventListener('click', () => {
+  if (!syl) return;
+  if (line.length >= LINE_SIZE) { $('#lineMsg').textContent = '낱말 줄이 다 찼어요.'; sound.nope(); return; }
+  line.push(syl);
+  made = { cho: '', jung: '', jong: '' };
+  renderMade(); renderLine(); sound.pop();
+});
+$('#clearSlots').addEventListener('click', () => { clearMade(); sound.pop(); });
+$('#lineClear').addEventListener('click', () => { line = []; renderLine(); sound.pop(); });
+$('#lineRead').addEventListener('click', () => sound.speak(line.join(''), 0.7));
+$('#lineSave').addEventListener('click', () => {
+  const w = line.join('');
+  const added = addWord(w);
+  $('#lineMsg').textContent = added ? `'${w}' 낱말장에 담았어요!` : '이미 담은 낱말이에요.';
+  if (added) { sound.speak(w); confetti(); }
+});
+renderLine();
 
 /* ---------- 모둠 점수 ---------- */
 const TEAM_NAMES = ['해님', '달님', '별님', '구름'];

@@ -1,5 +1,5 @@
 // 빙글빙글 글자판, 받침 알아보기, 받침이 야호, 짜임 정리, 읽기 도전, 골든벨
-import { compose, decompose } from './hangul.js';
+import { compose, decompose, isUnder, NAMES } from './hangul.js';
 import { WORDS } from './words.js';
 import { GYEOP, LINK, PAIRS } from './data.js';
 import { makeDisc } from './disc.js';
@@ -29,7 +29,10 @@ function renderDisc() {
   disc = makeDisc($('#discHost'), outer, FINALS, (base, jong) => {
     const d = decompose(base);
     discSyl = compose(d.cho, d.jung, jong);
-    $('#discSum').textContent = `${base} + ${jong}`;
+    const parts = { cho: d.cho, jung: d.jung, jong };
+    for (const [k, v] of Object.entries(parts)) $(`#discSlots .${k}`).textContent = v;
+    $('#discSlots').classList.toggle('under', isUnder(d.jung));
+    $('#discSum').textContent = `${d.cho} + ${d.jung} + ${jong} = ${discSyl}`;
     $('#discResult').textContent = discSyl;
     $('#discMsg').textContent = '';
     if (ready) sound.speak(discSyl);
@@ -55,6 +58,12 @@ function initDisc() {
     disc.turn(ring, dir);
   }));
   $('#discResult').addEventListener('click', () => sound.speak(discSyl));
+  $$('#discSlots [data-part]').forEach((b) => b.addEventListener('click', () => sound.speak(NAMES[b.textContent])));
+  $('#discSpell').addEventListener('click', () => {
+    const d = decompose(discSyl);
+    const base = compose(d.cho, d.jung);
+    sound.speak(`${NAMES[d.cho]}, ${NAMES[d.jung]}, ${base}. ${base}에 ${NAMES[d.jong]} 받침, ${discSyl}`, 0.75);
+  });
   $('#discForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const w = $('#discWord').value.trim();
