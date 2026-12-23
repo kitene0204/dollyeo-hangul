@@ -119,6 +119,8 @@ small { font-family: var(--font-body); font-size: .95rem; }
 .slot { border: 0; border-radius: 0; box-shadow: none; padding: 0; min-height: 0; background: var(--tone); font-family: var(--font-letter); font-size: 3.4rem; }
 .slot.jong { grid-column: 1 / 3; border-top: 2px dashed var(--color-line); }
 .slot.jung { border-left: 2px dashed var(--color-line); }
+.slots.two { grid-template-rows: 1fr; }
+.wheels.two { grid-template-columns: 1fr 1fr; }
 .slot.empty { font-family: var(--font-ui); font-size: 1.05rem; }
 .slot:active { transform: none; }
 .result, .pad {

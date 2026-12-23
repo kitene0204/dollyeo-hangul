@@ -32,6 +32,8 @@ function go(name) {
   view = name;
   for (const id of ['home', 'spin', 'build', 'read', 'pair', 'disc', 'yaho', 'shape', 'quiz', 'bell']) $(`#${id}`).hidden = id !== name;
   $('#study').hidden = !(name === 'spin' || name === 'build');
+  $('#shapeMode').hidden = !(name === 'spin' || name === 'build');
+  applyShape();
   if (name === 'spin') { resetWheels(); clearMade(); renderTeams(); }
   if (name === 'build') { clearMade(); renderTiles(); }
   if (name === 'read') renderBook();
@@ -108,6 +110,22 @@ function setStep(step) {
 }
 $$('.steps button').forEach((b) => b.addEventListener('click', () => { setStep(b.dataset.step); sound.pop(); }));
 
+/* ---------- 받침 없는 칸 / 받침 있는 칸 ---------- */
+function applyShape() {
+  const has = pool.jong.some(Boolean);
+  $$('[data-jong]').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.jong === '1') === has));
+  $('.slot.jong').hidden = $('.wheels figure.jong').hidden = $('#jongTitle').hidden = $('#tJong').hidden = !has;
+  $('#slots').classList.toggle('two', !has);
+  $('.wheels').classList.toggle('two', !has);
+}
+$$('[data-jong]').forEach((b) => b.addEventListener('click', () => {
+  if (busy) return;
+  const level = LEVELS[state.level].jong;
+  // 새싹 단계에서 받침 칸을 고르면 쉬운 받침을 쓴다.
+  pool.jong = b.dataset.jong === '1' ? [...(level.some(Boolean) ? level : LEVELS[2].jong)] : [''];
+  applyShape(); resetWheels(); clearMade(); renderTiles(); sound.pop();
+}));
+
 /* ---------- 룰렛 ---------- */
 function resetWheels() {
   wheels.forEach((w, i) => w.setItems(pool[KEYS[i]]));
@@ -168,7 +186,7 @@ $('#picker').addEventListener('close', () => {
     const list = [...$(PICK[k]).children].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.v);
     pool[k] = list.length ? list : LEVELS[state.level][k];
   }
-  resetWheels(); clearMade();
+  applyShape(); resetWheels(); clearMade();
 });
 
 /* ---------- 조립판 ---------- */
