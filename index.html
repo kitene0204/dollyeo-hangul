@@ -38,6 +38,14 @@
     <h1>빙글빙글 돌려서<br>글자를 만들어요!</h1>
     <p class="cheer">돌리고 · 말하고 · 쓰고 · 읽어요</p>
     <p class="master" id="master" hidden>🏆 한글 마스터 🏆</p>
+    <h2>수업 순서대로</h2>
+    <div class="row modes">
+      <button class="big" data-go="parts"><b>① 글자의 짜임</b><small>가 · 고 · 과 · 팔 · 물 · 왕</small></button>
+      <button class="big" data-go="pair"><b>② 받침 알아보기</b><small>차 → 창</small></button>
+      <button class="big" data-go="disc"><b>③ 빙글빙글 글자판</b><small>손으로 돌려 낱말 만들기</small></button>
+      <button class="big" data-go="yaho"><b>④ 받침이 야호</b><small>낱말 만들고 외치기</small></button>
+      <button class="big" data-go="shape"><b>⑤ 짜임 정리</b><small>팔 · 물 · 왕</small></button>
+    </div>
     <h2>단계를 골라요</h2>
     <div class="row" id="levels">
       <button data-level="1"><b>1 새싹</b><small>받침 없는 글자</small></button>
@@ -47,13 +55,6 @@
       <button data-level="5"><b>5 연음</b><small>이어 읽기</small></button>
     </div>
     <p class="note" id="goal"></p>
-    <h2>수업 순서대로</h2>
-    <div class="row modes">
-      <button class="big" data-go="pair"><b>① 받침 알아보기</b><small>차 → 창</small></button>
-      <button class="big" data-go="disc"><b>② 빙글빙글 글자판</b><small>손으로 돌려 낱말 만들기</small></button>
-      <button class="big" data-go="yaho"><b>③ 받침이 야호</b><small>낱말 만들고 외치기</small></button>
-      <button class="big" data-go="shape"><b>④ 짜임 정리</b><small>팔 · 물 · 왕</small></button>
-    </div>
     <h2>더 놀기</h2>
     <div class="row modes">
       <button class="big" data-go="spin"><b>룰렛 놀이</b><small>모둠 점수</small></button>
@@ -167,6 +168,23 @@
       <p class="ask">낱말을 소리 내어 읽어 보세요.</p>
       <div class="chips book" data-book></div>
     </div>
+  </section>
+
+  <section id="parts" hidden>
+    <h2>글자는 어떻게 짜여 있을까요?</h2>
+    <div class="row" id="partsTabs"></div>
+    <p class="ask" id="partsSay"></p>
+    <div class="board">
+      <div>
+        <h3>글자 칸</h3>
+        <div class="slots parts" id="partsSlots"></div>
+      </div>
+      <div>
+        <h3>글자</h3>
+        <button class="result" id="partsResult" title="눌러서 듣기"></button>
+      </div>
+    </div>
+    <div class="row"><button class="primary" id="partsListen">소리 합치기 듣기</button><button id="partsWord">다른 글자</button><button id="partsNext">다음 짜임 ▶</button></div>
   </section>
 
   <section id="pair" hidden>

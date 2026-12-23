@@ -30,7 +30,7 @@ const KEYS = ['cho', 'jung', 'jong'];
 /* ---------- 화면 ---------- */
 function go(name) {
   view = name;
-  for (const id of ['home', 'spin', 'build', 'read', 'pair', 'disc', 'yaho', 'shape', 'quiz', 'bell']) $(`#${id}`).hidden = id !== name;
+  for (const id of ['home', 'spin', 'build', 'read', 'pair', 'disc', 'yaho', 'shape', 'quiz', 'bell', 'parts']) $(`#${id}`).hidden = id !== name;
   $('#study').hidden = !(name === 'spin' || name === 'build');
   $('#wordline').hidden = name !== 'build';
   $('main').classList.toggle('building', name === 'build');

@@ -75,6 +75,55 @@ function initDisc() {
   });
 }
 
+/* ---------- 글자의 짜임 ---------- */
+const PARTS = [
+  ['첫소리 + 모음(옆)', '모음이 첫소리의 옆에 있어요.', '가나머'],
+  ['첫소리 + 모음(아래)', '모음이 첫소리의 아래에 있어요.', '고누스'],
+  ['첫소리 + 모음(아래와 옆)', '모음이 아래와 옆에 함께 있어요.', '과뒤쥐'],
+  ['받침: 팔', '옆에 모음이 있는 글자 아래에 받침이 와요.', '팔강집'],
+  ['받침: 물', '아래에 모음이 있는 글자 아래에 받침이 와요.', '물곰눈'],
+  ['받침: 왕', '아래와 옆에 모음이 있는 글자 아래에 받침이 와요.', '왕원귓'],
+];
+const WRAP = { ㅘ: 'ㅗㅏ', ㅙ: 'ㅗㅐ', ㅚ: 'ㅗㅣ', ㅝ: 'ㅜㅓ', ㅞ: 'ㅜㅔ', ㅟ: 'ㅜㅣ', ㅢ: 'ㅡㅣ' };
+let partAt = 0, partWord = 0;
+
+function renderParts() {
+  const [, say, words] = PARTS[partAt];
+  const ch = words[partWord];
+  const d = decompose(ch);
+  const wrap = WRAP[d.jung];
+  const shape = wrap ? 'wrap' : isUnder(d.jung) ? 'under' : 'side';
+  const cells = [['cho', d.cho, 'c']];
+  if (wrap) cells.push(['jung', wrap[0], 'u'], ['jung', wrap[1], 'v']);
+  else cells.push(['jung', d.jung, shape === 'under' ? 'u' : 'v']);
+  if (d.jong) cells.push(['jong', d.jong, 'j']);
+  const box = $('#partsSlots');
+  box.className = `slots parts ${shape}${d.jong ? '' : ' open'}`;
+  box.textContent = '';
+  for (const [kind, text, area] of cells) {
+    const b = button(text, () => sound.speak(NAMES[text]), `slot ${kind}`);
+    b.style.gridArea = area;
+    box.append(b);
+  }
+  $('#partsSay').textContent = say;
+  $('#partsResult').textContent = ch;
+  $$('#partsTabs button').forEach((b, i) => b.setAttribute('aria-pressed', i === partAt));
+}
+function initParts() {
+  PARTS.forEach(([name], i) => $('#partsTabs').append(button(name, () => { partAt = i; partWord = 0; renderParts(); sound.pop(); })));
+  $('#partsWord').addEventListener('click', () => { partWord = (partWord + 1) % PARTS[partAt][2].length; renderParts(); sound.pop(); });
+  $('#partsNext').addEventListener('click', () => { partAt = (partAt + 1) % PARTS.length; partWord = 0; renderParts(); sound.pop(); });
+  const spell = () => {
+    const ch = $('#partsResult').textContent;
+    const d = decompose(ch);
+    const base = compose(d.cho, d.jung);
+    const tail = d.jong ? ` ${base}에 ${NAMES[d.jong]} 받침, ${ch}` : '';
+    sound.speak(`${NAMES[d.cho]}, ${NAMES[d.jung]}, ${base}.${tail}`, 0.75);
+  };
+  $('#partsListen').addEventListener('click', spell);
+  $('#partsResult').addEventListener('click', () => sound.speak($('#partsResult').textContent));
+}
+
 /* ---------- 받침 알아보기 ---------- */
 let pairAt = 0;
 function renderPair() {
@@ -259,10 +308,11 @@ function gbReset() {
 
 export function init(given) {
   api = given;
-  initDisc(); initPair(); initYaho(); initShape(); initQuiz(); initBell();
+  initParts(); initDisc(); initPair(); initYaho(); initShape(); initQuiz(); initBell();
 }
 
 export function enter(name) {
+  if (name === 'parts') { partAt = 0; partWord = 0; renderParts(); }
   if (name === 'disc') renderDisc();
   if (name === 'pair') renderPair();
   if (name === 'yaho') yahoReset();
