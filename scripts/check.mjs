@@ -18,6 +18,13 @@ for (const [n, p] of Object.entries(LEVELS)) {
 const { GYEOP, LINK, PAIRS } = await import('../js/data.js');
 for (const [w, ok, b, c, why] of [...GYEOP, ...LINK]) assert.ok(w && why && new Set([ok, b, c]).size === 3, '보기 겹침: ' + w);
 for (const [base, jong] of PAIRS) assert.ok(compose(decompose(base).cho, decompose(base).jung, jong));
+const { ADD, SWAP, RIDDLE, GYEOP_WRITE, LINK_WRITE } = await import('../js/bank.js');
+for (const [from, jong, to] of [...ADD, ...SWAP]) {
+  const d = decompose(from);
+  assert.equal(compose(d.cho, d.jung, jong), to, `받침 문제 오류: ${from} ${jong}`);
+}
+for (const [q, a] of [...RIDDLE, ...GYEOP_WRITE, ...LINK_WRITE]) assert.ok(q && /^[가-힣]+$/.test(a) && !q.includes(a), '문제에 정답이 보임: ' + a);
+console.log(`골든벨 문제: 받침 ${ADD.length + SWAP.length}, 수수께끼 ${RIDDLE.length}, 겹받침 ${GYEOP_WRITE.length + GYEOP.length}, 연음 ${LINK_WRITE.length + LINK.length}`);
 const css = readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
 const outside = css.replace(/(:root|\[data-theme='dark'\])\s*\{[^}]*\}/g, '');
 assert.equal(outside.match(/#[0-9a-f]{3,8}\b(?![\w-])(?=[\s;])|rgb\(|hsl\(/gi), null, ':root 밖에 색이 있음');

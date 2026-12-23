@@ -3,6 +3,7 @@ import { compose, decompose, isUnder, NAMES } from './hangul.js';
 import { WORDS } from './words.js';
 import { GYEOP, LINK, PAIRS } from './data.js';
 import { makeDisc } from './disc.js';
+import { ADD, SWAP, RIDDLE, GYEOP_WRITE, LINK_WRITE } from './bank.js';
 import * as sound from './sound.js';
 
 const $ = (s) => document.querySelector(s);
@@ -237,19 +238,78 @@ function initQuiz() {
 }
 
 /* ---------- 골든벨 ---------- */
-let gb = null, gbTimer = 0;
-function gbQuestions(level) {
-  if (level >= 4) {
-    return shuffle(level === 5 ? LINK : GYEOP).map(([w, p]) => ({ ask: `‘${w}’는 어떻게 소리 날까요?`, say: w, answer: `[${p}]` }));
+let gb = null, gbTimer = 0, gbKind = 'mix', gbCount = 10;
+const KIND_NAMES = {
+  mix: '섞어서', write: '받아쓰기', jong: '받침 붙이기·바꾸기', riddle: '수수께끼',
+  gyeop: '겹받침', link: '연음',
+};
+const kindsFor = (level) => ({
+  1: ['mix', 'write', 'riddle'],
+  2: ['mix', 'write', 'jong', 'riddle'],
+  3: ['mix', 'write', 'jong', 'riddle'],
+  4: ['mix', 'gyeop'],
+  5: ['mix', 'link'],
+}[level]);
+
+// 고른 단계에서 배운 글자로만 된 정답인지 확인한다.
+const fits = (w, level) => [...w].every((c) => {
+  const { jong } = decompose(c);
+  if (level === 1) return !jong;
+  if (level === 2) return !jong || 'ㄱㄴㄹㅁㅂㅅㅇ'.includes(jong);
+  return true;
+});
+
+const spoken = (ask) => ({ ask, say: ask.replace(/[[\]“”‘’]/g, '') });
+const MAKERS = {
+  write(level) {
+    let pool = WORDS.filter((w) => w.length >= 2 && w.length <= 3 && fits(w, level));
+    if (level === 2) pool = pool.filter((w) => [...w].some((c) => decompose(c).jong));
+    return pool.map((w) => ({ ask: '잘 듣고 낱말을 적어요.', say: w, answer: w }));
+  },
+  jong(level) {
+    const make = (list, verb) => list.filter(([, , to]) => fits(to, level)).map(([from, jong, to]) => ({
+      ...spoken(verb === 'add' ? `‘${from}’에 ‘${jong}’ 받침을 붙이면?` : `‘${from}’의 받침을 ‘${jong}’(으)로 바꾸면?`),
+      say: verb === 'add' ? `${from}에 ${NAMES[jong] ?? jong} 받침을 붙이면?` : `${from}의 받침을 ${NAMES[jong] ?? jong}, 으로 바꾸면?`,
+      answer: to,
+    }));
+    return [...make(ADD, 'add'), ...make(SWAP, 'swap')];
+  },
+  riddle: (level) => RIDDLE.filter(([, a]) => fits(a, level)).map(([q, answer]) => ({ ...spoken(q), answer })),
+  gyeop: () => [
+    ...GYEOP_WRITE.map(([q, answer]) => ({ ...spoken(q), answer })),
+    ...GYEOP.map(([w, p]) => ({ ask: `‘${w}’, 어떻게 소리 날까요?`, say: w, answer: `[${p}]` })),
+  ],
+  link: () => [
+    ...LINK_WRITE.map(([q, answer]) => ({ ...spoken(q), answer })),
+    ...LINK.map(([w, p]) => ({ ask: `‘${w}’, 어떻게 소리 날까요?`, say: w, answer: `[${p}]` })),
+  ],
+};
+
+// 섞어서: 종류별로 번갈아 뽑아 한쪽에 몰리지 않게 한다.
+function gbQuestions(level, kind, count) {
+  const kinds = kind === 'mix' ? kindsFor(level).filter((k) => k !== 'mix') : [kind];
+  const piles = kinds.map((k) => shuffle(MAKERS[k](level)));
+  const list = [], seen = new Set();
+  for (let i = 0; list.length < count && piles.some((p) => i < p.length); i += 1) {
+    for (const pile of piles) {
+      const q = pile[i];
+      if (!q || list.length >= count || seen.has(q.answer)) continue;
+      seen.add(q.answer);
+      list.push(q);
+    }
   }
-  const fits = (w) => w.length >= 2 && w.length <= 3 && [...w].every((c) => {
-    const d = decompose(c);
-    if (level === 1) return !d.jong;
-    if (level === 2) return !d.jong || 'ㄱㄴㄹㅁㅂㅅㅇ'.includes(d.jong);
-    return true;
-  });
-  const pool = level === 2 ? WORDS.filter((w) => fits(w) && [...w].some((c) => decompose(c).jong)) : WORDS.filter(fits);
-  return shuffle(pool).map((w) => ({ ask: '잘 듣고 낱말을 적어요.', say: w, answer: w }));
+  return shuffle(list);
+}
+function renderKinds() {
+  const list = kindsFor(api.level());
+  if (!list.includes(gbKind)) gbKind = 'mix';
+  const box = $('#gbKinds');
+  box.textContent = '';
+  for (const k of list) {
+    const b = button(KIND_NAMES[k], () => { gbKind = k; renderKinds(); sound.pop(); });
+    b.setAttribute('aria-pressed', k === gbKind);
+    box.append(b);
+  }
 }
 function gbShow() {
   clearInterval(gbTimer);
@@ -266,8 +326,13 @@ function gbShow() {
   setTimeout(() => sound.speak(q.say, 0.7), 900);
 }
 function initBell() {
+  $$('[data-count]').forEach((b) => b.addEventListener('click', () => {
+    gbCount = Number(b.dataset.count);
+    $$('[data-count]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    sound.pop();
+  }));
   $('#gbGo').addEventListener('click', () => {
-    gb = { list: gbQuestions(api.level()).slice(0, 10), at: 0 };
+    gb = { list: gbQuestions(api.level(), gbKind, gbCount), at: 0 };
     gbShow();
   });
   $('#gbSay').addEventListener('click', () => sound.speak(gb.list[gb.at].say, 0.7));
@@ -318,5 +383,5 @@ export function enter(name) {
   if (name === 'yaho') yahoReset();
   if (name === 'shape') shapeNext();
   if (name === 'quiz') startQuiz(api.level() === 5 ? 'link' : 'gyeop');
-  if (name === 'bell') gbReset();
+  if (name === 'bell') { gbReset(); renderKinds(); }
 }
