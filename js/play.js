@@ -1,0 +1,263 @@
+// 빙글빙글 글자판, 받침 알아보기, 받침이 야호, 짜임 정리, 읽기 도전, 골든벨
+import { compose, decompose } from './hangul.js';
+import { WORDS } from './words.js';
+import { GYEOP, LINK, PAIRS } from './data.js';
+import { makeDisc } from './disc.js';
+import * as sound from './sound.js';
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const shuffle = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
+const button = (text, fn, cls = '') => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = text; b.className = cls;
+  b.addEventListener('click', () => fn(b));
+  return b;
+};
+
+let api; // app.js 가 넘겨 주는 것: level(), addWord(), win(), confetti()
+
+/* ---------- 빙글빙글 글자판 ---------- */
+const HEADS = [...'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ'];
+const FINALS = [...'ㄱㄴㄷㄹㅁㅂㅅㅇ'];
+let vowel = 'ㅏ', sticker = '', disc, discSyl = '';
+
+function renderDisc() {
+  const outer = sticker ? [sticker] : HEADS.map((c) => compose(c, vowel));
+  let ready = false;
+  disc = makeDisc($('#discHost'), outer, FINALS, (base, jong) => {
+    const d = decompose(base);
+    discSyl = compose(d.cho, d.jung, jong);
+    $('#discSum').textContent = `${base} + ${jong}`;
+    $('#discResult').textContent = discSyl;
+    $('#discMsg').textContent = '';
+    if (ready) sound.speak(discSyl);
+  }, sound.tick);
+  ready = true;
+  $$('#vowels button').forEach((b) => b.setAttribute('aria-pressed', !sticker && b.textContent === compose('ㄱ', vowel)));
+}
+
+function initDisc() {
+  for (const v of 'ㅏㅓㅗㅜㅡㅣ') {
+    $('#vowels').append(button(compose('ㄱ', v), () => { vowel = v; sticker = ''; renderDisc(); }));
+  }
+  for (const s of ['파', '무', '구', '와']) $('#stickers').append(button(s, () => { sticker = s; renderDisc(); }));
+  $('#stickerForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('#stickerInput').value.trim();
+    const d = v.length === 1 ? decompose(v) : null;
+    if (!d || d.jong) { $('#discMsg').textContent = '받침 없는 글자 하나를 적어 주세요.'; return; }
+    sticker = v; renderDisc();
+  });
+  $$('[data-turn]').forEach((b) => b.addEventListener('click', () => {
+    const [ring, dir] = b.dataset.turn.split(',').map(Number);
+    disc.turn(ring, dir);
+  }));
+  $('#discResult').addEventListener('click', () => sound.speak(discSyl));
+  $('#discForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const w = $('#discWord').value.trim();
+    const say = (t) => { $('#discMsg').textContent = t; };
+    if (!/^[가-힣 ]+$/.test(w) || !w.includes(discSyl)) { say(`'${discSyl}' 자가 들어가는 낱말을 적어요.`); sound.nope(); return; }
+    if (!api.addWord(w)) { say('이미 담은 낱말이에요.'); return; }
+    say(`'${w}' 낱말장에 담았어요!`); $('#discWord').value = '';
+    sound.speak(w); api.win();
+  });
+}
+
+/* ---------- 받침 알아보기 ---------- */
+let pairAt = 0;
+function renderPair() {
+  const [base, jong] = PAIRS[pairAt % PAIRS.length];
+  const d = decompose(base);
+  $('#pairBase').textContent = base;
+  $('#pairJong').textContent = jong;
+  $('#pairMade').textContent = '?';
+  $('#pairNew').textContent = compose(d.cho, d.jung, jong);
+}
+function initPair() {
+  $('#pairShow').addEventListener('click', () => {
+    $('#pairMade').textContent = $('#pairNew').textContent;
+    sound.pop(); sound.speak(`${$('#pairBase').textContent}. ${$('#pairMade').textContent}`);
+  });
+  $('#pairNext').addEventListener('click', () => { pairAt += 1; renderPair(); });
+}
+
+/* ---------- 받침이 야호 ---------- */
+let yahoJong = 'ㅇ';
+const hasJong = (w, j) => [...w].some((c) => decompose(c)?.jong === j);
+function yahoReset() {
+  yahoJong = pickOne(FINALS);
+  $('#yahoAsk').textContent = `'${yahoJong}' 받침이 들어간 낱말 4개를 만들어요!`;
+  $('#yahoList').textContent = '';
+  $('#yahoMsg').textContent = '';
+}
+function initYaho() {
+  const add = (w) => {
+    if ($$('#yahoList button').some((b) => b.textContent === w)) return;
+    $('#yahoList').append(button(w, () => sound.speak(w)));
+  };
+  $('#yahoForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const w = $('#yahoInput').value.trim();
+    if (!/^[가-힣]+$/.test(w) || !hasJong(w, yahoJong)) { $('#yahoMsg').textContent = `'${yahoJong}' 받침이 있는지 다시 볼까요?`; sound.nope(); return; }
+    add(w); api.addWord(w); $('#yahoInput').value = ''; sound.speak(w);
+    $('#yahoMsg').textContent = `${$('#yahoList').children.length}개!`;
+  });
+  $('#yahoShout').addEventListener('click', () => {
+    const n = $('#yahoList').children.length;
+    sound.cheer(); sound.speak('야호!', 1); api.confetti();
+    $('#yahoMsg').textContent = n >= 4 ? '야호! 성공이에요!' : '야호! 말로 한 낱말도 좋아요.';
+  });
+  $('#yahoNext').addEventListener('click', yahoReset);
+}
+
+/* ---------- 짜임 정리 ---------- */
+const SHAPES = [
+  ['팔', '모음이 옆에', 'ㅏㅐㅑㅒㅓㅔㅕㅖㅣ'],
+  ['물', '모음이 아래에', 'ㅗㅛㅜㅠㅡ'],
+  ['왕', '모음이 아래와 옆에', 'ㅘㅙㅚㅝㅞㅟㅢ'],
+];
+const SHAPE_WORDS = [...'달강산집밤말곰물눈국꽃콩옷문손왕원왼월귓뭔활팥창잠'];
+let shapeSyl = '';
+function shapeNext() {
+  shapeSyl = pickOne(SHAPE_WORDS.filter((c) => c !== shapeSyl));
+  $('#shapeSyl').textContent = shapeSyl;
+  $('#shapeMsg').textContent = '';
+}
+function initShape() {
+  for (const [ex, label, vowels] of SHAPES) {
+    $('#shapeBtns').append(button(`‘${ex}’처럼 (${label})`, () => {
+      if (vowels.includes(decompose(shapeSyl).jung)) { $('#shapeMsg').textContent = '맞았어요!'; sound.cheer(); setTimeout(shapeNext, 1100); }
+      else { $('#shapeMsg').textContent = '모음이 어디 있는지 다시 봐요.'; sound.nope(); }
+    }));
+  }
+}
+
+/* ---------- 겹받침·연음 읽기 ---------- */
+let quiz = null;
+function startQuiz(kind) {
+  quiz = { kind, list: shuffle(kind === 'link' ? LINK : GYEOP).slice(0, 10), at: 0, right: 0 };
+  $$('[data-quiz]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.quiz === kind));
+  showQuiz();
+}
+function showQuiz() {
+  const { list, at, right, kind } = quiz;
+  $('#quizChoices').textContent = '';
+  $('#quizWhy').textContent = '';
+  $('#quizNext').hidden = true;
+  if (at >= list.length) {
+    const pass = right >= 8;
+    $('#quizCount').textContent = '';
+    $('#quizWord').textContent = `${right} / ${list.length}`;
+    $('#quizWhy').textContent = pass ? '별을 받았어요!' : '8개를 맞히면 별을 받아요. 다시 해 볼까요?';
+    if (pass) { api.star(kind === 'link' ? 5 : 4); sound.cheer(); api.confetti(); }
+    return;
+  }
+  const [word, ok, ...rest] = list[at];
+  const why = rest.pop();
+  $('#quizCount').textContent = `${at + 1} / ${list.length} · 소리 나는 대로 고르면?`;
+  $('#quizWord').textContent = word;
+  for (const c of shuffle([ok, ...rest])) {
+    const b = button(`[${c}]`, () => {
+      const good = c === ok;
+      if (good) { quiz.right += 1; sound.cheer(); } else sound.nope();
+      [...$('#quizChoices').children].forEach((x) => { x.disabled = true; if (x.textContent === `[${ok}]`) x.classList.add('primary'); });
+      $('#quizWhy').textContent = `${good ? '맞았어요!' : '아쉬워요.'} ${word} → [${ok}] · ${why}`;
+      $('#quizNext').hidden = false;
+      sound.speak(word);
+    });
+    b.dataset.ok = c === ok;
+    $('#quizChoices').append(b);
+  }
+}
+function initQuiz() {
+  $$('[data-quiz]').forEach((b) => b.addEventListener('click', () => startQuiz(b.dataset.quiz)));
+  $('#quizNext').addEventListener('click', () => { quiz.at += 1; showQuiz(); });
+  $('#quizWord').addEventListener('click', () => sound.speak($('#quizWord').textContent));
+}
+
+/* ---------- 골든벨 ---------- */
+let gb = null, gbTimer = 0;
+function gbQuestions(level) {
+  if (level >= 4) {
+    return shuffle(level === 5 ? LINK : GYEOP).map(([w, p]) => ({ ask: `‘${w}’는 어떻게 소리 날까요?`, say: w, answer: `[${p}]` }));
+  }
+  const fits = (w) => w.length >= 2 && w.length <= 3 && [...w].every((c) => {
+    const d = decompose(c);
+    if (level === 1) return !d.jong;
+    if (level === 2) return !d.jong || 'ㄱㄴㄹㅁㅂㅅㅇ'.includes(d.jong);
+    return true;
+  });
+  const pool = level === 2 ? WORDS.filter((w) => fits(w) && [...w].some((c) => decompose(c).jong)) : WORDS.filter(fits);
+  return shuffle(pool).map((w) => ({ ask: '잘 듣고 낱말을 적어요.', say: w, answer: w }));
+}
+function gbShow() {
+  clearInterval(gbTimer);
+  const q = gb.list[gb.at];
+  $('#gbStart').hidden = true;
+  $('#gbPlay').hidden = false;
+  $('#gbNo').textContent = `${gb.at + 1}번 문제 / ${gb.list.length}`;
+  $('#gbAsk').textContent = q.ask;
+  $('#gbAnswer').textContent = '';
+  $('#gbTime').textContent = '';
+  $('#gbOpen').disabled = false;
+  $('#gbNext').hidden = true;
+  sound.bell();
+  setTimeout(() => sound.speak(q.say, 0.7), 900);
+}
+function initBell() {
+  $('#gbGo').addEventListener('click', () => {
+    gb = { list: gbQuestions(api.level()).slice(0, 10), at: 0 };
+    gbShow();
+  });
+  $('#gbSay').addEventListener('click', () => sound.speak(gb.list[gb.at].say, 0.7));
+  $('#gbCount').addEventListener('click', () => {
+    clearInterval(gbTimer);
+    let n = 10;
+    $('#gbTime').textContent = n;
+    gbTimer = setInterval(() => {
+      n -= 1;
+      $('#gbTime').textContent = n || '판을 들어 주세요!';
+      sound.tick();
+      if (!n) { clearInterval(gbTimer); sound.clip('answer-up', sound.bell); }
+    }, 1000);
+  });
+  $('#gbOpen').addEventListener('click', async () => {
+    clearInterval(gbTimer);
+    $('#gbOpen').disabled = true;
+    const asked = gb.at;
+    await sound.clip('answer-is', sound.bell);
+    if (gb.at !== asked) return;
+    $('#gbAnswer').textContent = gb.list[asked].answer;
+    $('#gbNext').hidden = false;
+    $('#gbNext').textContent = asked === gb.list.length - 1 ? '끝내기' : '다음 문제';
+    api.confetti();
+    await sound.clip('answer-after', sound.cheer);
+  });
+  $('#gbNext').addEventListener('click', () => {
+    gb.at += 1;
+    if (gb.at >= gb.list.length) { gbReset(); sound.cheer(); api.confetti(); return; }
+    gbShow();
+  });
+}
+function gbReset() {
+  clearInterval(gbTimer);
+  $('#gbStart').hidden = false;
+  $('#gbPlay').hidden = true;
+}
+
+export function init(given) {
+  api = given;
+  initDisc(); initPair(); initYaho(); initShape(); initQuiz(); initBell();
+}
+
+export function enter(name) {
+  if (name === 'disc') renderDisc();
+  if (name === 'pair') renderPair();
+  if (name === 'yaho') yahoReset();
+  if (name === 'shape') shapeNext();
+  if (name === 'quiz') startQuiz(api.level() === 5 ? 'link' : 'gyeop');
+  if (name === 'bell') gbReset();
+}

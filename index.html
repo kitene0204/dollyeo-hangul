@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>돌려돌려 글자판 · 한글 익히기</title>
+<meta name="description" content="룰렛을 돌려 글자를 만들고, 낱말을 말하고 쓰고 읽는 한글 놀이">
+<meta name="theme-color" content="#fff6e4">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="돌려돌려 글자판">
+<meta property="og:description" content="룰렛을 돌려 글자를 만들고, 낱말을 말하고 쓰고 읽어요">
+<meta property="og:url" content="https://dollyeo-hangul.vercel.app/">
+<meta property="og:image" content="https://dollyeo-hangul.vercel.app/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="돌려돌려 글자판">
+<meta name="twitter:description" content="룰렛을 돌려 글자를 만들고, 낱말을 말하고 쓰고 읽어요">
+<meta name="twitter:image" content="https://dollyeo-hangul.vercel.app/og-image.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Gowun+Dodum&family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header>
+  <button class="logo" data-go="home"><img src="/favicon.svg" alt="" width="34" height="34"><span>돌려돌려 글자판</span></button>
+  <div class="tools">
+    <select id="voice" aria-label="읽어주는 목소리"><option value="female">여자 목소리</option><option value="male">남자 목소리</option><option value="child">학생 목소리</option></select>
+    <button class="tool" data-opt="tts" aria-pressed="true">읽어주기</button>
+    <button class="tool" data-opt="sfx" aria-pressed="true">효과음</button>
+    <button class="tool" id="themeBtn" aria-pressed="false">어둡게</button>
+  </div>
+</header>
+
+<main>
+  <section id="home">
+    <h1>빙글빙글 돌려서<br>글자를 만들어요!</h1>
+    <p class="cheer">돌리고 · 말하고 · 쓰고 · 읽어요</p>
+    <p class="master" id="master" hidden>🏆 한글 마스터 🏆</p>
+    <h2>단계를 골라요</h2>
+    <div class="row" id="levels">
+      <button data-level="1"><b>1 새싹</b><small>받침 없는 글자</small></button>
+      <button data-level="2"><b>2 잎새</b><small>쉬운 받침</small></button>
+      <button data-level="3"><b>3 열매</b><small>모든 글자</small></button>
+      <button data-level="4"><b>4 겹받침</b><small>겹받침 읽기</small></button>
+      <button data-level="5"><b>5 연음</b><small>이어 읽기</small></button>
+    </div>
+    <p class="note" id="goal"></p>
+    <h2>수업 순서대로</h2>
+    <div class="row modes">
+      <button class="big" data-go="pair"><b>① 받침 알아보기</b><small>차 → 창</small></button>
+      <button class="big" data-go="disc"><b>② 빙글빙글 글자판</b><small>손으로 돌려 낱말 만들기</small></button>
+      <button class="big" data-go="yaho"><b>③ 받침이 야호</b><small>낱말 만들고 외치기</small></button>
+      <button class="big" data-go="shape"><b>④ 짜임 정리</b><small>팔 · 물 · 왕</small></button>
+    </div>
+    <h2>더 놀기</h2>
+    <div class="row modes">
+      <button class="big" data-go="spin"><b>룰렛 놀이</b><small>모둠 점수</small></button>
+      <button class="big" data-go="build"><b>글자 조립판</b><small>조각 골라 만들기</small></button>
+      <button class="big" data-go="quiz"><b>겹받침·연음 읽기</b><small>소리 나는 대로</small></button>
+      <button class="big" data-go="bell"><b>도전 골든벨</b><small>듣고 판에 적기</small></button>
+      <button class="big" data-go="read"><b>낱말장 읽기</b><small>모은 낱말 읽기</small></button>
+    </div>
+  </section>
+
+
+  <section id="spin" hidden>
+    <div class="teams" id="teams"></div>
+    <div class="wheels">
+      <figure class="cho"><div class="wheelhost" id="wCho"></div><button data-spin="0">첫소리 돌리기</button></figure>
+      <figure class="jung"><div class="wheelhost" id="wJung"></div><button data-spin="1">가운뎃소리 돌리기</button></figure>
+      <figure class="jong"><div class="wheelhost" id="wJong"></div><button data-spin="2">받침 돌리기</button></figure>
+    </div>
+    <div class="row">
+      <button class="primary" id="spinAll">한 번에 돌리기</button>
+      <button id="editBtn">룰렛 글자 고르기</button>
+      <label class="check"><input type="checkbox" id="onlyWords" checked> 낱말 있는 글자만 나오기</label>
+    </div>
+  </section>
+
+  <section id="build" hidden>
+    <h2 class="sub">자음자</h2>
+    <div class="tiles cho" id="tCho"></div>
+    <h2 class="sub">모음자</h2>
+    <div class="tiles jung" id="tJung"></div>
+    <h2 class="sub">받침</h2>
+    <div class="tiles jong" id="tJong"></div>
+  </section>
+
+  <!-- 룰렛 놀이와 조립판이 함께 쓰는 글자 칸 -->
+  <section id="study" hidden>
+    <div class="board">
+      <div>
+        <h3>글자 칸</h3>
+        <div class="slots" id="slots">
+          <button class="slot cho" data-slot="cho"></button>
+          <button class="slot jung" data-slot="jung"></button>
+          <button class="slot jong" data-slot="jong"></button>
+        </div>
+      </div>
+      <div>
+        <h3>만든 글자</h3>
+        <button class="result" id="result" title="눌러서 듣기">?</button>
+      </div>
+    </div>
+
+    <nav class="steps">
+      <button data-step="say" aria-pressed="true">1. 말하기</button>
+      <button data-step="write" aria-pressed="false">2. 쓰기</button>
+      <button data-step="read" aria-pressed="false">3. 읽기</button>
+    </nav>
+
+    <div class="panel" data-panel="say">
+      <p class="ask" id="ask">먼저 글자를 만들어요.</p>
+      <div class="row">
+        <button class="primary" id="said">말했어요! +1</button>
+        <button id="hint">도움 받기</button>
+      </div>
+      <div class="chips" id="hints"></div>
+    </div>
+
+    <div class="panel" data-panel="write" hidden>
+      <p class="ask">손가락으로 글자를 따라 써 보세요.</p>
+      <div class="pad">
+        <span id="guide"></span>
+        <canvas id="canvas" width="600" height="600"></canvas>
+      </div>
+      <div class="row">
+        <button id="clear">지우기</button>
+        <button id="guideBtn" aria-pressed="true">흐린 글자</button>
+      </div>
+      <form id="wordForm">
+        <input id="wordInput" autocomplete="off" maxlength="10" placeholder="낱말 적기" aria-label="낱말 적기">
+        <button class="primary">낱말장에 담기</button>
+      </form>
+      <p class="msg" id="msg" role="status"></p>
+    </div>
+
+    <div class="panel" data-panel="read" hidden>
+      <p class="ask">낱말을 소리 내어 읽어 보세요.</p>
+      <div class="chips book" data-book></div>
+    </div>
+  </section>
+
+  <section id="pair" hidden>
+    <h2>받침이 붙으면?</h2>
+    <div class="sum"><span class="card" id="pairBase"></span><i>+</i><span class="card jong" id="pairJong"></span><i>=</i><span class="card" id="pairMade">?</span></div>
+    <span id="pairNew" hidden></span>
+    <p class="ask">글자 아래쪽에 있는 자음자를 ‘받침’이라고 해요.</p>
+    <div class="row"><button class="primary" id="pairShow">받침 붙이기</button><button id="pairNext">다음 글자</button></div>
+  </section>
+
+  <section id="disc" hidden>
+    <div class="row" id="vowels"></div>
+    <div class="row" id="stickers"><span>기본 글자 붙이기</span></div>
+    <form class="row" id="stickerForm"><input id="stickerInput" class="one" maxlength="1" aria-label="붙일 글자" placeholder="글자"><button>붙이기</button></form>
+    <div id="discHost"></div>
+    <div class="row">
+      <button data-turn="0,-1">◀ 글자</button><button data-turn="0,1">글자 ▶</button>
+      <button data-turn="1,-1">◀ 받침</button><button data-turn="1,1">받침 ▶</button>
+    </div>
+    <div class="sum"><span id="discSum"></span><i>=</i><button class="card" id="discResult" title="눌러서 듣기"></button></div>
+    <form class="row" id="discForm"><input id="discWord" maxlength="10" autocomplete="off" placeholder="낱말 적기" aria-label="낱말 적기"><button class="primary">낱말장에 담기</button></form>
+    <p class="msg" id="discMsg" role="status"></p>
+  </section>
+
+  <section id="yaho" hidden>
+    <p class="ask" id="yahoAsk"></p>
+    <form class="row" id="yahoForm"><input id="yahoInput" maxlength="10" autocomplete="off" placeholder="낱말 적기" aria-label="낱말 적기"><button class="primary">넣기</button></form>
+    <div class="chips" id="yahoList"></div>
+    <p class="msg" id="yahoMsg" role="status"></p>
+    <div class="row"><button class="primary huge" id="yahoShout">야호!</button><button id="yahoNext">다른 받침</button></div>
+  </section>
+
+  <section id="shape" hidden>
+    <h2>어떤 짜임일까요?</h2>
+    <div class="sum"><span class="card" id="shapeSyl"></span></div>
+    <div class="row" id="shapeBtns"></div>
+    <p class="msg" id="shapeMsg" role="status"></p>
+  </section>
+
+  <section id="quiz" hidden>
+    <div class="row"><button data-quiz="gyeop">겹받침 읽기</button><button data-quiz="link">이어 읽기(연음)</button></div>
+    <p class="note" id="quizCount"></p>
+    <div class="sum"><button class="card wide" id="quizWord" title="눌러서 듣기"></button></div>
+    <div class="row" id="quizChoices"></div>
+    <p class="ask" id="quizWhy" role="status"></p>
+    <div class="row"><button class="primary" id="quizNext" hidden>다음</button></div>
+    <p class="note">발음은 국립국어원 표준 발음법을 따랐어요.</p>
+  </section>
+
+  <section id="bell" hidden>
+    <div id="gbStart">
+      <h2>🔔 도전! 한글 골든벨</h2>
+      <p class="ask">화이트보드를 준비해요. 고른 단계의 문제 10개가 나와요.</p>
+      <div class="row"><button class="primary huge" id="gbGo">시작</button></div>
+    </div>
+    <div id="gbPlay" hidden>
+      <p class="note" id="gbNo"></p>
+      <p class="ask" id="gbAsk"></p>
+      <p class="count" id="gbTime"></p>
+      <p class="answer" id="gbAnswer" role="status"></p>
+      <div class="row"><button id="gbSay">다시 듣기</button><button id="gbCount">10초 세기</button><button class="primary" id="gbOpen">정답 공개</button><button class="primary" id="gbNext" hidden>다음 문제</button></div>
+    </div>
+  </section>
+
+  <section id="read" hidden>
+    <h2>우리 낱말장</h2>
+    <p class="cheer">낱말을 누르면 읽어 줘요</p>
+    <div class="chips book" data-book></div>
+    <div class="row">
+      <button class="primary" id="readAll">모두 읽기</button>
+      <button id="wipe">낱말장 비우기</button>
+    </div>
+  </section>
+</main>
+
+<dialog id="picker">
+  <form method="dialog">
+    <h2>룰렛에 넣을 글자</h2>
+    <h3>첫소리</h3><div class="pick cho" id="pCho"></div>
+    <h3>가운뎃소리</h3><div class="pick jung" id="pJung"></div>
+    <h3>받침</h3><div class="pick jong" id="pJong"></div>
+    <div class="row"><button class="primary" id="pickDone" value="ok">다 골랐어요</button></div>
+  </form>
+</dialog>
+
+<canvas id="confetti" aria-hidden="true"></canvas>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>
